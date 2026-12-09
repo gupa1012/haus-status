@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Haus Status</title>
+<!-- Telegram Mini App: feste Anzeige ohne Hausdaten. Die Daten kommen aus dem Startparameter des Links
+     (t.me/<bot>/<app>?startapp=<base64url-JSON>), den Home Assistant regelmaessig neu setzt. Quelle: home-assistant/miniapp/ im Repo homeassistant_server. -->
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+body{margin:0;padding:14px 16px;font:15px/1.3 system-ui,sans-serif;color:var(--tg-theme-text-color,#222);background:var(--tg-theme-bg-color,#fff)}
+.r{display:flex;justify-content:space-between;align-items:baseline}
+.big{font-size:30px;font-weight:700}
+small,.h{font-size:12px;color:var(--tg-theme-hint-color,#888)}
+.bar{position:relative;height:22px;margin:8px 0 10px;border-radius:11px;background:var(--tg-theme-secondary-bg-color,#eee);overflow:hidden}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:11px}
+.bar span{position:absolute;left:0;right:0;text-align:center;font-size:13px;line-height:22px;font-weight:600}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.c{padding:7px 10px;border-radius:10px;background:var(--tg-theme-secondary-bg-color,#eee)}
+.c b{display:block;font-size:18px}
+.l{margin-top:10px}
+.d{display:inline-block;width:10px;height:10px;border-radius:5px;margin:0 10px 0 4px;background:#999}
+.d1{background:#2db84c}.d2{background:#f0b400}.d3{background:#e5392f}
+.alt{color:#e5392f}
+</style>
+</head>
+<body>
+<div class=r><b class=big id=p>…</b><span class=h id=t></span></div>
+<div class=bar><i id=bf></i><span id=bt></span></div>
+<div class=g>
+<div class=c><small>Haus</small><b id=h></b></div>
+<div class=c><small id=nl>Netz</small><b id=n></b></div>
+<div class=c><small>PV heute</small><b id=e></b><small id=f></small></div>
+<div class=c><small>Ersparnis</small><b id=s></b><small id=m></small></div>
+</div>
+<div class=l id=w></div><div class=l id=k></div><div class=l id=x></div>
+<script>
+var $=function(i){return document.getElementById(i)},
+Z=function(v,n){return(+v).toFixed(n).replace('.',',')},
+T=function(i,v){$(i).textContent=v};
+function param(){
+  var tg=window.Telegram&&Telegram.WebApp,p=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.start_param;
+  if(!p){var q=new URLSearchParams(location.search);p=q.get('tgWebAppStartParam')||q.get('d')}
+  if(!p&&location.hash.indexOf('d=')>=0)p=location.hash.split('d=')[1].split('&')[0];  // Test im Browser: #d=...
+  return p||'';
+}
+function lesen(p){
+  var b=p.replace(/-/g,'+').replace(/_/g,'/');while(b.length%4)b+='=';
+  var bin=atob(b),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+  return JSON.parse(new TextDecoder().decode(u));
+}
+function R(){
+  var d={};try{d=lesen(param())}catch(e){}
+  if(d.t==null){T('p','Keine Daten');T('t','Link aus dem Bot öffnen');return}
+  T('p','☀️ '+Z(d.p,1)+' kW');
+  var alt=d.u?Math.round((Date.now()/1000-d.u)/60):null;
+  T('t','Stand '+d.t+(alt!=null&&alt>=1?' · vor '+alt+' min':''));
+  if(alt!=null&&alt>30)$('t').className='h alt';
+  var b=d.b|0;$('bf').style.width=b+'%';$('bf').style.background=b<20?'#e5392f':b<50?'#f0b400':'#2db84c';
+  T('bt','🔋 '+b+' %');
+  T('h',Z(d.h,2)+' kW');T('nl',d.n<0?'Einspeisung':'Netzbezug');T('n',Z(Math.abs(d.n),2)+' kW');
+  T('e',Z(d.e,1)+' kWh');T('f',' von ~'+Z(d.f,1));
+  T('s',Z(d.s,2)+' €');T('m',' Monat '+Z(d.m,2)+' €');
+  var w=$('w');w.textContent='🚗 ';
+  [['Patrick',d.w1,d.a1],['Desirée',d.w2,d.a2]].forEach(function(x){
+    w.appendChild(document.createTextNode(x[0]+' '+(x[1]==null?'-':Math.round(x[1])+' min')));
+    var s=document.createElement('span');s.className='d d'+(x[2]|0);w.appendChild(s)});
+  T('k','📅 '+(d.k||'kein Termin')+(d.kz?'  ·  '+d.kz:''));
+  T('x','🔔 '+(d.d||'-')+'   '+(d.c||'')+' '+(d.tn==null?'':Math.round(d.tn)+'°')+(d.tx==null?'':'  ('+Math.round(d.tx)+'°/'+Math.round(d.tm)+'°)'));
+}
+if(window.Telegram&&Telegram.WebApp){Telegram.WebApp.ready();Telegram.WebApp.expand()}
+R();
+</script>
+</body>
+</html>
